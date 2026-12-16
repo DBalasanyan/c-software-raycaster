@@ -8,6 +8,26 @@
 #define HEIGHT 600
 #define MAP_SIZE 8
 #define TILE_SIZE 64
+#define TEX_SIZE 64
+
+uint32_t wall_texture[TEX_SIZE * TEX_SIZE];
+
+void generate_texture(void) {
+	for (int y = 0; y < TEX_SIZE; y++) {
+		for (int x = 0; x < TEX_SIZE; x++) {
+			bool is_mortar_y = (y % 16 == 0);
+			bool is_mortar_x = ((x + (y / 16) * 16) % 32 == 0);
+
+			if (is_mortar_y || is_mortar_x) {
+				wall_texture[y * TEX_SIZE + x] = 0xFF444444;
+			}
+			else {
+				uint8_t shade = 160 + ((x ^ y) % 40);
+				wall_texture[y * TEX_SIZE + x] = (0xFF << 24) | (shade << 16) | (40 << 8) | 40;
+			}
+		}
+	}
+}
 
 int world_map[MAP_SIZE][MAP_SIZE] = {
 	{ 1, 1, 1, 1, 1, 1, 1, 1 },
@@ -60,6 +80,8 @@ int main(void) {
 	float player_y = 96.0f;
 	float player_angle = 0.0f;
 
+	generate_texture();
+
 	while (running) {
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_EVENT_QUIT) {
@@ -92,14 +114,17 @@ int main(void) {
 			next_y -= sinf(player_angle) * move_speed;
 		}
 
-		if (world_map[(int)(player_y / TILE_SIZE)][(int)(next_x / TILE_SIZE)] == 0) {
+		float margin = 16.0f;
+		float check_x = next_x + ((next_x > player_x) ? margin : -margin);
+		float check_y = next_y + ((next_y > player_y) ? margin : -margin);
+
+		if (world_map[(int)(player_y / TILE_SIZE)][(int)(check_x / TILE_SIZE)] == 0) {
 			player_x = next_x;
 		}
-		if (world_map[(int)(next_y / TILE_SIZE)][(int)(player_x / TILE_SIZE)] == 0) {
+		if (world_map[(int)(check_y / TILE_SIZE)][(int)(player_x / TILE_SIZE)] == 0) {
 			player_y = next_y;
 		}
 
-		draw_rect(pixels, 0, 0, WIDTH, HEIGHT, 0xFF000000);
 		draw_rect(pixels, 0, 0, WIDTH, HEIGHT / 2, 0xFF222222);
 		draw_rect(pixels, 0, HEIGHT / 2, WIDTH, HEIGHT / 2, 0xFF444444);
 
@@ -124,13 +149,17 @@ int main(void) {
 
 		float pos_x = player_x / TILE_SIZE;
 		float pos_y = player_y / TILE_SIZE;
+		float dir_x = cosf(player_angle);
+		float dir_y = sinf(player_angle);
+		float plane_x = -dir_y * 0.66f;
+		float plane_y = dir_x * 0.66f;
 
 		for (int col = 0; col < WIDTH; col++) {
 			float fov = 3.14159f / 3.0f;
-			float ray_angle = (player_angle - fov / 2.0f) + ((float)col / WIDTH) * fov;
+			float camera_x = 2.0f * col / (float)WIDTH - 1.0f;
 
-			float ray_dir_x = cosf(ray_angle);
-			float ray_dir_y = sinf(ray_angle);
+			float ray_dir_x = dir_x + plane_x * camera_x;
+			float ray_dir_y = dir_y + plane_y * camera_x;
 
 			int map_x = (int)pos_x;
 			int map_y = (int)pos_y;
@@ -182,21 +211,58 @@ int main(void) {
 				}
 			}
 
+			float wall_x;
 			float perp_wall_dist = (side == 0) ? (side_dist_x - delta_dist_x) : (side_dist_y - delta_dist_y);
 
-			float corrected_dist = perp_wall_dist * cosf(ray_angle - player_angle);
-			if (corrected_dist < 0.05f) corrected_dist = 0.05f;
+			if (side == 0) {
+				wall_x = pos_y + perp_wall_dist * ray_dir_y;
+			}
+			else {
+				wall_x = pos_x + perp_wall_dist * ray_dir_x;
+			}
+			wall_x -= floorf(wall_x);
 
-			int wall_height = (int)(HEIGHT / corrected_dist);
-			int draw_start = (HEIGHT / 2) - (wall_height / 2);
+			int tex_x = (int)(wall_x * (float)TEX_SIZE);
+			if ((side == 0 && ray_dir_x > 0) || (side == 1 && ray_dir_y < 0)) {
+				tex_x = TEX_SIZE - tex_x - 1;
+			}
 
-			uint8_t shade = (uint8_t)(255.0f / (1.0f + corrected_dist * 0.25f));
+			if (perp_wall_dist < 0.05f) perp_wall_dist = 0.05f;
+			int wall_height = (int)(HEIGHT / perp_wall_dist);
+
+			int draw_start = -wall_height / 2 + HEIGHT / 2;
+			int draw_end = wall_height / 2 + HEIGHT / 2;
+
+			uint8_t shade = (uint8_t)(255.0f / (1.0f + perp_wall_dist * 0.25f));
 			if (side == 1) {
 				shade = (uint8_t)(shade * 0.7f);
 			}
 
 			uint32_t wall_color = (0xFF << 24) | (shade << 16) | (shade << 8) | shade;
-			draw_rect(pixels, col, draw_start, 1, wall_height, wall_color);
+
+			float step = (float)TEX_SIZE / (float)wall_height;
+			
+			float tex_pos = (draw_start - HEIGHT / 2 + wall_height / 2) * step;
+
+			int y_start = (draw_start < 0) ? 0 : draw_start;
+			int y_end = (draw_end >= HEIGHT) ? HEIGHT - 1 : draw_end;
+
+			for (int y = y_start; y <= y_end; y++) {
+				int tex_y = (int)tex_pos & (TEX_SIZE - 1);
+				tex_pos += step;
+
+				uint32_t color = wall_texture[tex_y * TEX_SIZE + tex_x];
+
+				float brightness = 1.0f / (1.0f + perp_wall_dist * 0.25f);
+				if (side == 1) brightness *= 0.7f;
+
+				uint8_t r = (uint8_t)(((color >> 16) & 0xFF) * brightness);
+				uint8_t g = (uint8_t)(((color >> 8) & 0xFF) * brightness);
+				uint8_t b = (uint8_t)((color & 0xFF) * brightness);
+				color = (0xFF << 24) | (r << 16) | (g << 8) | b;
+
+				put_pixel(pixels, col, y, color);
+			}
 		}
 		offset++;
 
