@@ -122,25 +122,79 @@ int main(void) {
 		//	put_pixel(pixels, ray_x, ray_y, 0xFF00FF00);
 		//}
 
+		float pos_x = player_x / TILE_SIZE;
+		float pos_y = player_y / TILE_SIZE;
+
 		for (int col = 0; col < WIDTH; col++) {
 			float fov = 3.14159f / 3.0f;
 			float ray_angle = (player_angle - fov / 2.0f) + ((float)col / WIDTH) * fov;
 
-			float dist = 0.0f;
-			while (dist < 800.0f) {
-				dist += 1.0f;
-				int ray_x = (int)(player_x + cosf(ray_angle) * dist);
-				int ray_y = (int)(player_y + sinf(ray_angle) * dist);
-				if (world_map[ray_y / TILE_SIZE][ray_x / TILE_SIZE] == 1) break;
+			float ray_dir_x = cosf(ray_angle);
+			float ray_dir_y = sinf(ray_angle);
+
+			int map_x = (int)pos_x;
+			int map_y = (int)pos_y;
+
+			float delta_dist_x = (ray_dir_x == 0) ? 1e30f : fabsf(1.0f / ray_dir_x);
+			float delta_dist_y = (ray_dir_y == 0) ? 1e30f : fabsf(1.0f / ray_dir_y);
+
+			int step_x, step_y;
+			float side_dist_x, side_dist_y;
+
+			if (ray_dir_x < 0) {
+				step_x = -1;
+				side_dist_x = (pos_x - map_x) * delta_dist_x;
+			}
+			else {
+				step_x = 1;
+				side_dist_x = (map_x + 1.0f - pos_x) * delta_dist_x;
 			}
 
-			float corrected_dist = dist * cosf(ray_angle - player_angle);
-			if (corrected_dist < 0.1f) corrected_dist = 0.1f;
+			if (ray_dir_y < 0) {
+				step_y = -1;
+				side_dist_y = (pos_y - map_y) * delta_dist_y;
+			}
+			else {
+				step_y = 1;
+				side_dist_y = (map_y + 1.0f - pos_y) * delta_dist_y;
+			}
 
-			int wall_height = (int)((TILE_SIZE * HEIGHT) / corrected_dist);
+			int hit = 0;
+			int side = 0;
+
+			while (hit == 0) {
+				if (side_dist_x < side_dist_y) {
+					side_dist_x += delta_dist_x;
+					map_x += step_x;
+					side = 0;
+				}
+				else {
+					side_dist_y += delta_dist_y;
+					map_y += step_y;
+					side = 1;
+				}
+
+				if (map_x < 0 || map_x >= MAP_SIZE || map_y < 0 || map_y >= MAP_SIZE) {
+					hit = 1;
+				}
+				else if (world_map[map_y][map_x] == 1) {
+					hit = 1;
+				}
+			}
+
+			float perp_wall_dist = (side == 0) ? (side_dist_x - delta_dist_x) : (side_dist_y - delta_dist_y);
+
+			float corrected_dist = perp_wall_dist * cosf(ray_angle - player_angle);
+			if (corrected_dist < 0.05f) corrected_dist = 0.05f;
+
+			int wall_height = (int)(HEIGHT / corrected_dist);
 			int draw_start = (HEIGHT / 2) - (wall_height / 2);
 
-			uint8_t shade = (uint8_t)(255.0f / (1.0f + corrected_dist * 0.005f));
+			uint8_t shade = (uint8_t)(255.0f / (1.0f + corrected_dist * 0.25f));
+			if (side == 1) {
+				shade = (uint8_t)(shade * 0.7f);
+			}
+
 			uint32_t wall_color = (0xFF << 24) | (shade << 16) | (shade << 8) | shade;
 			draw_rect(pixels, col, draw_start, 1, wall_height, wall_color);
 		}
