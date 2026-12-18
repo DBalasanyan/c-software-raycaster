@@ -13,6 +13,38 @@ static void put_pixel(uint32_t* pixels, int x, int y, uint32_t color) {
 	}
 }
 
+static void draw_rect(uint32_t* pixels, int start_x, int start_y, int w, int h, uint32_t color) {
+	for (int y = start_y; y < start_y + h; y++) {
+		for (int x = start_x; x < start_x + w; x++) {
+			put_pixel(pixels, x, y, color);
+		}
+	}
+}
+
+static void draw_minimap(uint32_t* pixels, const Player* player) {
+	int mini_tile = 10;
+	int offset = 10;
+
+	for (int y = 0; y < MAP_SIZE; y++) {
+		for (int x = 0; x < MAP_SIZE; x++) {
+			uint32_t color = is_wall(x, y) ? 0xFFFFFFFF : 0xFF333333;
+			draw_rect(pixels, offset + x * mini_tile, offset + y * mini_tile, mini_tile - 1, mini_tile - 1, color);
+		}
+	}
+
+	float mini_px = offset + (player->x / TILE_SIZE) * mini_tile;
+	float mini_py = offset + (player->y / TILE_SIZE) * mini_tile;
+
+	draw_rect(pixels, (int)mini_px - 2, (int)mini_py - 2, 4, 4, 0xFFFF0000);
+
+	for (float dist = 0; dist < 25.0f; dist += 1.0f) {
+		int ray_x = (int)(mini_px + cosf(player->angle) * dist);
+		int ray_y = (int)(mini_py + sinf(player->angle) * dist);
+		if (is_wall((ray_x - offset) / mini_tile, (ray_y - offset) / mini_tile)) break;
+		put_pixel(pixels, ray_x, ray_y, 0xFF00FF00);
+	}
+}
+
 static void generate_textures(void) {
 	for (int y = 0; y < TEX_SIZE; y++) {
 		for (int x = 0; x < TEX_SIZE; x++) {
@@ -45,7 +77,7 @@ void renderer_init(void) {
 	generate_textures();
 }
 
-void render_frame(uint32_t* pixels, const Player* player) {
+void render_frame(uint32_t* pixels, const Player* player, bool show_minimap) {
 	float pos_x = player->x / TILE_SIZE;
 	float pos_y = player->y / TILE_SIZE;
 	float dir_x = cosf(player->angle);
@@ -172,5 +204,9 @@ void render_frame(uint32_t* pixels, const Player* player) {
 			}
 			put_pixel(pixels, col, y, color);
 		}
+	}
+
+	if (show_minimap) {
+		draw_minimap(pixels, player);
 	}
 }

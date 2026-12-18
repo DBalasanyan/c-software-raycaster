@@ -32,6 +32,8 @@ int main(void) {
 	bool running = true;
 	SDL_Event event;
 
+	if (!map_load("level1.txt")) return 1;
+
 	while (running) {
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_EVENT_QUIT) {
@@ -45,7 +47,7 @@ int main(void) {
 		const bool* keys = SDL_GetKeyboardState(NULL);
 		player_update(&player, keys);
 
-		render_frame(pixels, &player);
+		render_frame(pixels, &player, keys[SDL_SCANCODE_TAB]);
 
 		SDL_UpdateTexture(screen_texture, NULL, pixels, WIDTH * sizeof(uint32_t));
 		SDL_RenderTexture(renderer, screen_texture, NULL, NULL);
