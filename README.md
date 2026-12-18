@@ -2,7 +2,10 @@
 
 A lightweight, from-scratch **2.5D software rendering engine** inspired by *Wolfenstein 3D* and *Doom*, written in pure **C** using **SDL3** for window management and raw pixel buffer presentation.
 
-![Gameplay Demo](media/gameplay.gif)
+![Screenshots](
+<img width="799" height="596" alt="bricks" src="https://github.com/user-attachments/assets/40f3cc40-d582-49a3-9b8c-4bca92286d53" />
+<img width="801" height="593" alt="bricks with minimap" src="https://github.com/user-attachments/assets/df528379-5c33-4fd8-b2d1-14bfe7f8ae11" />
+)
 
 ---
 
