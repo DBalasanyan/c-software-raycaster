@@ -13,7 +13,7 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
-    <Filter Include="Source Files\media">
+    <Filter Include="media">
       <UniqueIdentifier>{59a12988-8170-42a9-8cc8-225f5098ef2c}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
@@ -47,13 +47,13 @@
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\..\..\..\Downloads\gameplay.gif">
-      <Filter>Source Files\media</Filter>
+      <Filter>media</Filter>
     </Image>
     <Image Include="..\..\..\..\Pictures\Screenshots\bricks.png">
-      <Filter>Source Files\media</Filter>
+      <Filter>media</Filter>
     </Image>
     <Image Include="..\..\..\..\Pictures\Screenshots\bricks with minimap.png">
-      <Filter>Source Files\media</Filter>
+      <Filter>media</Filter>
     </Image>
   </ItemGroup>
 </Project>
